@@ -69,3 +69,14 @@ test("a failed request throws the server's message", async () => {
   globalThis.fetch = async () => ({ status: 404, ok: false, json: async () => ({ error: "post not found" }) });
   await assert.rejects(postsApi.getPost(99), { message: "post not found" });
 });
+
+test("createGroupPost posts text and optional image to the group's posts, with no privacy field", async () => {
+  const file = new File(["x"], "g.jpg", { type: "image/jpeg" });
+  await postsApi.createGroupPost(3, { content: "hello group", image: file });
+  const [call] = calls;
+  assert.equal(call.url, "/api/groups/3/posts");
+  assert.equal(call.method, "POST");
+  assert.equal(call.body.get("content"), "hello group");
+  assert.equal(call.body.get("image").name, "g.jpg");
+  assert.equal(call.body.get("privacy"), null);
+});

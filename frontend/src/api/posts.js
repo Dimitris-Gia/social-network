@@ -52,3 +52,8 @@ export const getComments = (postId) => request(`/api/posts/${postId}/comments`);
 // Returns the new comment.
 export const createComment = (postId, { content, image = null }) =>
   request(`/api/posts/${postId}/comments`, { method: "POST", body: toForm({ content }, image) });
+
+// C's group posts (API.md, section C): same form as a post, no privacy field.
+// Only confirmed members may post (403 otherwise). Returns the new Post.
+export const createGroupPost = (groupId, { content, image = null }) =>
+  request(`/api/groups/${groupId}/posts`, { method: "POST", body: toForm({ content }, image) });
