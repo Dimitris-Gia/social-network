@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as chatApi from "../api/chat.js";
 import ChatWindow from "../components/chat/ChatWindow.jsx";
-import { displayName, previewText } from "../components/chat/chatUtils.js";
+import { previewText } from "../components/chat/chatUtils.js";
+import Avatar, { displayName } from "../components/common/Avatar.jsx";
 import useAuth from "../hooks/useAuth.js";
 import useChat from "../hooks/useChat.js";
 import useConversation from "../hooks/useConversation.js";
@@ -82,7 +83,10 @@ export default function ChatPage() {
                 aria-pressed={other.id === selectedId}
                 onClick={() => setParams({ user: other.id })}
               >
-                <span className="chat-contact-name">{displayName(other)}</span>
+                <span className="chat-contact-top">
+                  <Avatar user={other} size={28} />
+                  <span className="chat-contact-name">{displayName(other)}</span>
+                </span>
                 <span className="chat-contact-preview">{previewText(last_message, user.id)}</span>
                 {unread_count > 0 && <span className="chat-badge">{unread_count}</span>}
               </button>

@@ -16,6 +16,7 @@
   background: none; border: 1px solid #ddd; border-radius: 6px;
 }
 .chat-contact[aria-pressed="true"] { border-color: #1a73e8; }
+.chat-contact-top { display: flex; align-items: center; gap: 0.5rem; }
 .chat-contact-name { font-weight: 600; }
 .chat-contact-preview { color: #666; font-size: 0.85rem; }
 .chat-contact .chat-badge { position: absolute; top: 0.5rem; right: 0.5rem; }

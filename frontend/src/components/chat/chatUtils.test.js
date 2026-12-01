@@ -1,13 +1,7 @@
 // Owner: B — run with: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { displayName, mergeMessages, insertAtCursor, previewText } from "./chatUtils.js";
-
-test("displayName: nickname if set, else first and last name", () => {
-  assert.equal(displayName({ nickname: "ada", first_name: "Ada", last_name: "L" }), "ada");
-  assert.equal(displayName({ nickname: null, first_name: "Ada", last_name: "Lovelace" }), "Ada Lovelace");
-  assert.equal(displayName({ nickname: "", first_name: "Ada", last_name: "Lovelace" }), "Ada Lovelace");
-});
+import { mergeMessages, insertAtCursor, previewText } from "./chatUtils.js";
 
 test("mergeMessages removes duplicates and sorts oldest first", () => {
   const a = [{ id: 3, content: "c" }, { id: 1, content: "a" }];

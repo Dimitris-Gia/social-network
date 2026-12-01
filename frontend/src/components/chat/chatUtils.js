@@ -1,10 +1,5 @@
 // Owner: B — small pure helpers for the chat UI (tested in chatUtils.test.js)
 
-// Display rule from API.md: nickname if set, else "First Last".
-export function displayName(user) {
-  return user.nickname || `${user.first_name} ${user.last_name}`;
-}
-
 // Combine two lists of messages without duplicates, oldest first (by id).
 // Used when a message arrives twice (echo + history fetch) or pages are loaded.
 export function mergeMessages(current, incoming) {
