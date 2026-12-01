@@ -29,11 +29,11 @@ var (
 
 // PostAuthor is the small user object embedded in a post (see API.md, "UserSummary").
 type PostAuthor struct {
-	ID         int64   `json:"id"`
-	FirstName  string  `json:"first_name"`
-	LastName   string  `json:"last_name"`
-	Nickname   *string `json:"nickname"`
-	AvatarPath *string `json:"avatar_path"`
+	ID        int64   `json:"id"`
+	FirstName string  `json:"first_name"`
+	LastName  string  `json:"last_name"`
+	Nickname  *string `json:"nickname"`
+	Avatar    *string `json:"avatar"` // URL path from SaveImage, same key as A's User
 }
 
 // Post is the shape described in API.md. ImagePath is the URL path returned by
@@ -130,7 +130,7 @@ func scanPost(r rowScanner) (Post, error) {
 	var p Post
 	err := r.Scan(
 		&p.ID, &p.GroupID, &p.Content, &p.ImagePath, &p.Privacy, &p.CreatedAt,
-		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.Nickname, &p.Author.AvatarPath,
+		&p.Author.ID, &p.Author.FirstName, &p.Author.LastName, &p.Author.Nickname, &p.Author.Avatar,
 		&p.CommentCount,
 	)
 	return p, err

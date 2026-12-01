@@ -233,7 +233,7 @@ func ChatContacts(db *sql.DB, userID int64) ([]ChatContact, error) {
 			mCreated                sql.NullTime
 		)
 		if err := rows.Scan(
-			&c.User.ID, &c.User.FirstName, &c.User.LastName, &c.User.Nickname, &c.User.AvatarPath,
+			&c.User.ID, &c.User.FirstName, &c.User.LastName, &c.User.Nickname, &c.User.Avatar,
 			&mID, &mSender, &mReceiver, &mContent, &mRead, &mCreated,
 			&c.UnreadCount,
 		); err != nil {

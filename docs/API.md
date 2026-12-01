@@ -298,10 +298,10 @@ The frontend prepends it to the list and adds 1 to the badge. B: confirm or chan
 **UserSummary**: the small user object embedded in posts, comments and messages.
  
 ```json
-{ "id": 3, "first_name": "Ada", "last_name": "Lovelace", "nickname": "ada", "avatar_path": "/uploads/3f2a....png" }
+{ "id": 3, "first_name": "Ada", "last_name": "Lovelace", "nickname": "ada", "avatar": "/uploads/3f2a....png" }
 ```
  
-`nickname` and `avatar_path` are `null` when the user has not set them.
+`nickname` and `avatar` are `null` when the user has not set them.
  
 **Post**
  

@@ -32,7 +32,7 @@ func scanComment(r rowScanner) (Comment, error) {
 	var c Comment
 	err := r.Scan(
 		&c.ID, &c.PostID, &c.Content, &c.ImagePath, &c.CreatedAt,
-		&c.Author.ID, &c.Author.FirstName, &c.Author.LastName, &c.Author.Nickname, &c.Author.AvatarPath,
+		&c.Author.ID, &c.Author.FirstName, &c.Author.LastName, &c.Author.Nickname, &c.Author.Avatar,
 	)
 	return c, err
 }

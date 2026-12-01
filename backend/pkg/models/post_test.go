@@ -3,6 +3,7 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -438,5 +439,22 @@ func TestPostsByGroupRequiresMembership(t *testing.T) {
 
 	if _, _, err := PostsByGroup(db, outsider, groupID, 20, 0); !errors.Is(err, ErrPostNotFound) {
 		t.Fatalf("outsider error = %v, want ErrPostNotFound", err)
+	}
+}
+
+// The frontend (A's Avatar component) reads "avatar", the same key as A's User.
+func TestPostAuthorJSONUsesAvatarKey(t *testing.T) {
+	avatar := "/uploads/a.png"
+	out, err := json.Marshal(PostAuthor{ID: 1, FirstName: "A", LastName: "B", Avatar: &avatar})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	json.Unmarshal(out, &got)
+	if got["avatar"] != avatar {
+		t.Errorf(`"avatar" = %v, want %q`, got["avatar"], avatar)
+	}
+	if _, old := got["avatar_path"]; old {
+		t.Errorf(`the old "avatar_path" key is still sent`)
 	}
 }
