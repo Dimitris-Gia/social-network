@@ -12,10 +12,14 @@ import {
   joinGroup,
   listEvents,
   respondToEvent,
+  listGroupPosts,
 } from "../api/groups.js";
 import InvitePicker from "../components/groups/InvitePicker.jsx";
 import EventForm from "../components/groups/EventForm.jsx";
 import EventCard from "../components/groups/EventCard.jsx";
+import PostComposer from "../components/posts/PostComposer.jsx";
+import PostCard from "../components/posts/PostCard.jsx";
+import "../components/posts/posts.css";
 
 export default function GroupPage() {
   const { id } = useParams();
@@ -23,6 +27,9 @@ export default function GroupPage() {
   const [group, setGroup] = useState(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [postsHasMore, setPostsHasMore] = useState(false);
+  const [postsLoading, setPostsLoading] = useState(false);
   const [tab, setTab] = useState("members");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -111,6 +118,7 @@ export default function GroupPage() {
       } else {
         setMembers([]);
         setEvents([]);
+        setPosts([]);
       }
     } catch (actionError) {
       setError(actionError.message);
@@ -155,6 +163,47 @@ export default function GroupPage() {
       );
     } catch (actionError) {
       setError(actionError.message);
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== "posts" || group?.status !== "member") return;
+
+    let ignore = false;
+
+    async function loadPosts() {
+      try {
+        setPostsLoading(true);
+        setError("");
+        const page = await listGroupPosts(id);
+        if (!ignore) {
+          setPosts(page.posts);
+          setPostsHasMore(page.has_more);
+        }
+      } catch (loadError) {
+        if (!ignore) setError(loadError.message);
+      } finally {
+        if (!ignore) setPostsLoading(false);
+      }
+    }
+
+    loadPosts();
+    return () => { ignore = true; };
+  }, [tab, id, group?.status]);
+
+  async function loadOlderPosts() {
+    if (posts.length === 0) return;
+
+    try {
+      setPostsLoading(true);
+      setError("");
+      const page = await listGroupPosts(id, posts[posts.length - 1].id);
+      setPosts((current) => [...current, ...page.posts]);
+      setPostsHasMore(page.has_more);
+    } catch (loadError) {
+      setError(loadError.message);
+    } finally {
+      setPostsLoading(false);
     }
   }
 
@@ -233,7 +282,19 @@ export default function GroupPage() {
           {tab === "posts" && (
             <section>
               <h2>Posts</h2>
-              <p>Group posts will be connected in the next step with the B post components.</p>
+              <PostComposer
+                groupId={id}
+                onCreated={(post) => setPosts((current) => [post, ...current])}
+              />
+              {postsLoading && posts.length === 0 && <p>Loading posts...</p>}
+              {!postsLoading && posts.length === 0 && <p>No posts yet.</p>}
+              {posts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+              {postsHasMore && !postsLoading && (
+                <button type="button" onClick={loadOlderPosts}>Load more posts</button>
+              )}
+              {postsLoading && posts.length > 0 && <p>Loading more posts...</p>}
             </section>
           )}
 
