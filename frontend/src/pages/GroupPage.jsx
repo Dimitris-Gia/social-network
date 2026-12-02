@@ -13,12 +13,17 @@ import {
   listEvents,
   respondToEvent,
   listGroupPosts,
+  listGroupMessages,
 } from "../api/groups.js";
 import InvitePicker from "../components/groups/InvitePicker.jsx";
 import EventForm from "../components/groups/EventForm.jsx";
 import EventCard from "../components/groups/EventCard.jsx";
 import PostComposer from "../components/posts/PostComposer.jsx";
 import PostCard from "../components/posts/PostCard.jsx";
+import ChatWindow from "../components/chat/ChatWindow.jsx";
+import { mergeMessages } from "../components/chat/chatUtils.js";
+import useWebSocket from "../hooks/useWebSocket.js";
+import useSocketEvent from "../hooks/useSocketEvent.js";
 import "../components/posts/posts.css";
 
 export default function GroupPage() {
@@ -30,9 +35,14 @@ export default function GroupPage() {
   const [posts, setPosts] = useState([]);
   const [postsHasMore, setPostsHasMore] = useState(false);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatHasMore, setChatHasMore] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState("");
   const [tab, setTab] = useState("members");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { send, status } = useWebSocket();
 
   async function loadMemberData(groupId) {
     const [memberList, eventList] = await Promise.all([
@@ -119,6 +129,8 @@ export default function GroupPage() {
         setMembers([]);
         setEvents([]);
         setPosts([]);
+        setChatMessages([]);
+        setChatHasMore(false);
       }
     } catch (actionError) {
       setError(actionError.message);
@@ -190,6 +202,91 @@ export default function GroupPage() {
     loadPosts();
     return () => { ignore = true; };
   }, [tab, id, group?.status]);
+
+  useEffect(() => {
+    if (tab !== "chat" || group?.status !== "member") return;
+
+    let ignore = false;
+
+    async function loadMessages() {
+      try {
+        setChatLoading(true);
+        setChatError("");
+        const page = await listGroupMessages(id);
+        if (!ignore) {
+          setChatMessages(page.messages);
+          setChatHasMore(page.has_more);
+        }
+      } catch (loadError) {
+        if (!ignore) setChatError(loadError.message);
+      } finally {
+        if (!ignore) setChatLoading(false);
+      }
+    }
+
+    loadMessages();
+    return () => { ignore = true; };
+  }, [tab, id, group?.status]);
+
+  useSocketEvent("group_message", (message) => {
+    if (Number(message.group_id) !== Number(id)) return;
+    setChatMessages((current) => mergeMessages(current, [message]));
+  });
+
+  useSocketEvent("ws:reconnected", async () => {
+    if (tab !== "chat" || group?.status !== "member") return;
+    try {
+      const page = await listGroupMessages(id);
+      setChatMessages((current) => mergeMessages(current, page.messages));
+      setChatHasMore(page.has_more);
+    } catch (reloadError) {
+      setChatError(reloadError.message);
+    }
+  });
+
+  useSocketEvent("error", (data) => {
+    setChatError(data?.message || "Something went wrong");
+  });
+
+  async function loadOlderChatMessages() {
+    if (chatMessages.length === 0) return;
+
+    try {
+      setChatLoading(true);
+      setChatError("");
+      const page = await listGroupMessages(id, chatMessages[0].id);
+      setChatMessages((current) => mergeMessages(current, page.messages));
+      setChatHasMore(page.has_more);
+    } catch (loadError) {
+      setChatError(loadError.message);
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
+  function sendGroupMessage(content) {
+    const text = content.trim();
+    if (text === "") return false;
+
+    const sent = send("group_message", {
+      group_id: Number(id),
+      content: text,
+    });
+
+    if (!sent) {
+      setChatError("Not connected. Your message was not sent.");
+      return false;
+    }
+
+    setChatError("");
+    return true;
+  }
+
+  function groupSenderLabel(message) {
+    const member = members.find((item) => item.user_id === message.sender_id);
+    if (!member) return "Group member";
+    return [member.first_name, member.last_name].filter(Boolean).join(" ") || member.nickname || "Group member";
+  }
 
   async function loadOlderPosts() {
     if (posts.length === 0) return;
@@ -310,10 +407,18 @@ export default function GroupPage() {
           )}
 
           {tab === "chat" && (
-            <section>
-              <h2>Chat</h2>
-              <p>Group chat will be connected after the B WebSocket chat component is ready.</p>
-            </section>
+            <ChatWindow
+              title={group.title}
+              messages={chatMessages}
+              myId={user.id}
+              onSend={sendGroupMessage}
+              loading={chatLoading}
+              hasMore={chatHasMore}
+              onLoadOlder={loadOlderChatMessages}
+              error={chatError}
+              disabledReason={status === "open" ? "" : "Connecting… you can send once the connection is back."}
+              senderLabel={groupSenderLabel}
+            />
           )}
         </>
       )}
