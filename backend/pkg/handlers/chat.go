@@ -128,6 +128,23 @@ func (h *Handler) onGroupMessage(c *websocket.Client, data json.RawMessage) {
 	if err := h.Hub.SendToGroup(in.GroupID, websocket.Message{Type: "group_message", Data: message}); err != nil {
 		log.Printf("group chat: send message to group %d: %v", in.GroupID, err)
 	}
+
+	memberIDs, err := models.ConfirmedMemberIDs(h.DB, in.GroupID)
+	if err != nil {
+		log.Printf("group chat: list member notifications for group %d: %v", in.GroupID, err)
+		return
+	}
+	for _, memberID := range memberIDs {
+		if memberID == senderID {
+			continue
+		}
+		h.notify(models.NewNotification{
+			UserID:  memberID,
+			ActorID: senderID,
+			Type:    models.NotifGroupMessage,
+			GroupID: in.GroupID,
+		})
+	}
 }
 
 // chatError answers for a failed chat model call. It reports whether err was

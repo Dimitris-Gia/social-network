@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import useAuth from "../hooks/useAuth.js";
 import useGroupMembershipChanged from "../hooks/useGroupMembershipChanged.js";
 import {
@@ -28,6 +28,9 @@ import "../components/posts/posts.css";
 
 export default function GroupPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const initialTab = ["members", "posts", "events", "chat"].includes(requestedTab) ? requestedTab : "members";
   const { user } = useAuth();
   const [group, setGroup] = useState(null);
   const [members, setMembers] = useState([]);
@@ -39,7 +42,12 @@ export default function GroupPage() {
   const [chatHasMore, setChatHasMore] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
-  const [tab, setTab] = useState("members");
+  const [tab, setTab] = useState(initialTab);
+  useEffect(() => {
+    if (["members", "posts", "events", "chat"].includes(requestedTab)) {
+      setTab(requestedTab);
+    }
+  }, [requestedTab]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const { send, status } = useWebSocket();
@@ -303,6 +311,13 @@ export default function GroupPage() {
       setPostsLoading(false);
     }
   }
+
+  useEffect(() => {
+    const tabFromUrl = searchParams.get("tab");
+    if (tabFromUrl && ["members", "posts", "events", "chat"].includes(tabFromUrl)) {
+      setTab(tabFromUrl);
+    }
+  }, [searchParams]);
 
   if (loading) return <section><p>Loading group...</p></section>;
   if (!group) return <section>{error ? <p role="alert">{error}</p> : <p>Group not found.</p>}</section>;

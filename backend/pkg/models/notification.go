@@ -24,6 +24,7 @@ const (
 	NotifGroupInvite      = "group_invite"
 	NotifGroupJoinRequest = "group_join_request"
 	NotifGroupEvent       = "group_event"
+	NotifGroupMessage     = "group_message"
 	NotifFollowAccepted   = "follow_accepted" // bonus, week 3
 	NotifNewFollower      = "new_follower"    // bonus, week 3
 )

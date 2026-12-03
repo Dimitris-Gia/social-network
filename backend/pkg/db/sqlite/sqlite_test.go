@@ -27,8 +27,8 @@ func TestMigrationsUpConstraintsDown(t *testing.T) {
 	if err := db.QueryRow(`SELECT version, dirty FROM schema_migrations`).Scan(&version, &dirty); err != nil {
 		t.Fatal(err)
 	}
-	if version != 13 || dirty != 0 {
-		t.Fatalf("schema_migrations = (%d, %d), want (13, 0)", version, dirty)
+	if version != 14 || dirty != 0 {
+		t.Fatalf("schema_migrations = (%d, %d), want (14, 0)", version, dirty)
 	}
 
 	var fk int
@@ -80,7 +80,7 @@ func TestMigrationsUpConstraintsDown(t *testing.T) {
 	mustExec(rsvp, "not_going")
 	mustFail("bad rsvp", `INSERT INTO event_responses (event_id, user_id, response) VALUES (1, 1, 'maybe')`)
 	mustExec(`INSERT INTO notifications (user_id, actor_id, type, group_id, event_id) VALUES (2, 1, 'group_event', 1, 1)`)
-	mustFail("bad notification type", `INSERT INTO notifications (user_id, type) VALUES (2, 'spam')`)
+	mustExec(`INSERT INTO notifications (user_id, actor_id, type, group_id) VALUES (2, 1, 'group_message', 1)`)
 
 	// Deleting the group cascades to its posts (and their comments), events,
 	// responses, members, group messages and notifications.

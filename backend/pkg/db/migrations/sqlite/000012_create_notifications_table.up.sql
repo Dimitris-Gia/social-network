@@ -5,7 +5,7 @@ CREATE TABLE notifications (
     actor_id   INTEGER REFERENCES users(id) ON DELETE CASCADE,           -- who caused it
     type       TEXT    NOT NULL CHECK (type IN (
                    'follow_request', 'group_invite', 'group_join_request', 'group_event',
-                   'follow_accepted', 'new_follower')),
+                   'group_message', 'follow_accepted', 'new_follower')),
     group_id   INTEGER REFERENCES groups(id) ON DELETE CASCADE,
     event_id   INTEGER REFERENCES events(id) ON DELETE CASCADE,
     is_read    INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),

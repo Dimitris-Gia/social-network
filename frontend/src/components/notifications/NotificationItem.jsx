@@ -65,6 +65,11 @@ export default function NotificationItem({ notification, onResolved, onNavigate 
       {group.title}
     </Link>
   ) : null;
+  const groupChatLink = group ? (
+    <Link to={`/groups/${group.id}?tab=chat`} onClick={onNavigate} className="notification-strong">
+      {group.title} chat
+    </Link>
+  ) : null;
 
   let text;
   // `actions` holds two functions that take no arguments, so answer() below
@@ -109,6 +114,9 @@ export default function NotificationItem({ notification, onResolved, onNavigate 
           {actorLink} created the event <span className="notification-strong">{event?.title}</span> in {groupLink}
         </>
       );
+      break;
+    case "group_message":
+      text = <>{actorLink} sent a message in {groupChatLink}</>;
       break;
     case "follow_accepted":
       text = <>{actorLink} accepted your follow request</>;

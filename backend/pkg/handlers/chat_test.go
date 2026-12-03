@@ -354,3 +354,91 @@ func TestChatRESTEndpoints(t *testing.T) {
 	wantStatus(t, e.get("/api/chat/abc/messages", cookieA), http.StatusBadRequest)
 	wantStatus(t, e.get("/api/chat/"+idB+"/messages?limit=0", cookieA), http.StatusBadRequest)
 }
+
+func TestGroupChatMessageNotifications(t *testing.T) {
+	e := newPostsEnv(t)
+	sender, cookieSender := e.user("sender")
+	memberB, cookieB := e.user("member_b")
+	memberC, cookieC := e.user("member_c")
+	stranger, cookieStranger := e.user("stranger")
+
+	res, err := e.db.Exec(`INSERT INTO groups (creator_id, title, description) VALUES (?, 'Chat team', 'Testing')`, sender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupID, err := res.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, userID := range []int64{sender, memberB, memberC} {
+		if _, err := e.db.Exec(`INSERT INTO group_members (group_id, user_id, status) VALUES (?, ?, 'member')`, groupID, userID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	connSender, _ := dialWS(t, e, "", cookieHeader(cookieSender))
+	connB, _ := dialWS(t, e, "", cookieHeader(cookieB))
+	connC, _ := dialWS(t, e, "", cookieHeader(cookieC))
+	connStranger, _ := dialWS(t, e, "", cookieHeader(cookieStranger))
+	waitOnline(t, e, sender, true)
+	waitOnline(t, e, memberB, true)
+	waitOnline(t, e, memberC, true)
+	waitOnline(t, e, stranger, true)
+
+	if err := connSender.WriteJSON(map[string]any{
+		"type": "group_message",
+		"data": map[string]any{"group_id": groupID, "content": "Hello team"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, conn := range map[string]*gws.Conn{"sender": connSender, "member_b": connB, "member_c": connC} {
+		typ, data := readWSFrame(t, conn)
+		var got models.GroupChatMessage
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if typ != "group_message" || got.Content != "Hello team" || got.SenderID != sender {
+			t.Errorf("%s got %q %+v", name, typ, got)
+		}
+	}
+
+	for name, conn := range map[string]*gws.Conn{"member_b": connB, "member_c": connC} {
+		typ, data := readWSFrame(t, conn)
+		var notification models.Notification
+		if err := json.Unmarshal(data, &notification); err != nil {
+			t.Fatal(err)
+		}
+		if typ != "notification" || notification.Type != models.NotifGroupMessage {
+			t.Errorf("%s got %q %s", name, typ, notification.Type)
+		}
+		if notification.Actor == nil || notification.Actor.ID != sender {
+			t.Errorf("%s notification actor = %+v", name, notification.Actor)
+		}
+		if notification.Group == nil || notification.Group.ID != groupID {
+			t.Errorf("%s notification group = %+v", name, notification.Group)
+		}
+	}
+
+	expectNoFrame(t, connSender, "sender")
+	expectNoFrame(t, connStranger, "stranger")
+
+	for _, tc := range []struct {
+		name   string
+		userID int64
+		want   int
+	}{
+		{"sender", sender, 0},
+		{"member_b", memberB, 1},
+		{"member_c", memberC, 1},
+		{"stranger", stranger, 0},
+	} {
+		var got int
+		if err := e.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'group_message'`, tc.userID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Errorf("%s group-message notifications = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}

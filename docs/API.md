@@ -225,6 +225,7 @@ Pending requests **to you**, newest first.
 | `group_invite` | invitee | inviter | ✓ | `null` | Accept / Decline | `POST /api/groups/{group.id}/members/{my id}/accept` or `/decline` |
 | `group_join_request` | group creator | requester | ✓ | `null` | Accept / Decline | `POST /api/groups/{group.id}/members/{actor.id}/accept` or `/decline` |
 | `group_event` | every member except the event's creator | event creator | ✓ | ✓ | link to the group | none |
+| `group_message` | every confirmed member except the sender | sender | ✓ | `null` | link to the group chat | none |
 | `follow_accepted` (bonus) | the follower | the user who accepted | `null` | `null` | text | none |
 | `new_follower` (bonus) | the public user | the new follower | `null` | `null` | text | none |
  
