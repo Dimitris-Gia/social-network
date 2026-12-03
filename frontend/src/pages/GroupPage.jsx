@@ -214,6 +214,7 @@ export default function GroupPage() {
   useEffect(() => {
     if (tab !== "chat" || group?.status !== "member") return;
 
+    send("chat_presence", { kind: "group", id: Number(id) });
     let ignore = false;
 
     async function loadMessages() {
@@ -233,8 +234,11 @@ export default function GroupPage() {
     }
 
     loadMessages();
-    return () => { ignore = true; };
-  }, [tab, id, group?.status]);
+    return () => {
+      ignore = true;
+      send("chat_presence", { kind: "none", id: 0 });
+    };
+  }, [tab, id, group?.status, send]);
 
   useSocketEvent("group_message", (message) => {
     if (Number(message.group_id) !== Number(id)) return;

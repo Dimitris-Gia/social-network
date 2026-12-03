@@ -32,6 +32,7 @@ export default function useConversation(otherId) {
     setError("");
     setLoading(true);
     setActiveChat(otherId);
+    send("chat_presence", { kind: "private", id: otherId });
 
     (async () => {
       try {
@@ -50,8 +51,9 @@ export default function useConversation(otherId) {
     return () => {
       cancelled = true;
       setActiveChat(null);
+      send("chat_presence", { kind: "none", id: 0 });
     };
-  }, [otherId, markRead, setActiveChat]);
+  }, [otherId, markRead, setActiveChat, send]);
 
   // Live: a message in THIS conversation (theirs, or the echo of mine, also from my other tabs).
   useSocketEvent("private_message", (msg) => {

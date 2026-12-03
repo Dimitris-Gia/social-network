@@ -45,6 +45,7 @@ func (h *Handler) registerChatHandlers() {
 	}
 	h.Hub.Handle("private_message", h.onPrivateMessage)
 	h.Hub.Handle("group_message", h.onGroupMessage)
+	h.Hub.Handle("chat_presence", h.onChatPresence)
 	h.Hub.SetGroupMembers(func(groupID int64) ([]int64, error) {
 		return models.ConfirmedMemberIDs(h.DB, groupID)
 	})
@@ -84,6 +85,16 @@ func (h *Handler) onPrivateMessage(c *websocket.Client, data json.RawMessage) {
 		log.Printf("chat: save message from %d to %d: %v", senderID, in.To, err)
 		c.SendError("internal server error")
 		return
+	}
+
+	// If the recipient is looking at this exact conversation, the live message
+	// is already seen and must not remain unread in the contacts list.
+	if h.Hub.IsViewingPrivate(in.To, senderID) {
+		if err := models.MarkConversationRead(h.DB, in.To, senderID); err != nil {
+			log.Printf("chat: mark active conversation read from %d to %d: %v", senderID, in.To, err)
+		} else {
+			msg.IsRead = true
+		}
 	}
 
 	// The recipient gets it instantly, and so do all of the sender's own tabs.
@@ -138,12 +149,46 @@ func (h *Handler) onGroupMessage(c *websocket.Client, data json.RawMessage) {
 		if memberID == senderID {
 			continue
 		}
+		if h.Hub.IsViewingGroup(memberID, in.GroupID) {
+			continue
+		}
 		h.notify(models.NewNotification{
 			UserID:  memberID,
 			ActorID: senderID,
 			Type:    models.NotifGroupMessage,
 			GroupID: in.GroupID,
 		})
+	}
+}
+
+// onChatPresence handles {"type":"chat_presence","data":{"kind":"private","id":5}}
+// or {"kind":"group","id":3}. id 0 clears the active chat.
+func (h *Handler) onChatPresence(c *websocket.Client, data json.RawMessage) {
+	var in struct {
+		Kind string `json:"kind"`
+		ID   int64  `json:"id"`
+	}
+	if err := json.Unmarshal(data, &in); err != nil {
+		c.SendError("chat_presence needs {\"kind\": <private|group|none>, \"id\": <id>}")
+		return
+	}
+	if in.Kind != "private" && in.Kind != "group" && in.Kind != "none" {
+		c.SendError("chat_presence kind must be private, group, or none")
+		return
+	}
+	if in.Kind != "none" && in.ID < 1 {
+		c.SendError("chat_presence id must be positive")
+		return
+	}
+	if in.Kind == "none" {
+		c.SetActiveChat("none", 0)
+		return
+	}
+	c.SetActiveChat(in.Kind, in.ID)
+	if in.Kind == "group" {
+		if err := models.MarkGroupMessageNotificationsRead(h.DB, c.UserID(), in.ID); err != nil {
+			log.Printf("group chat: mark notifications read for user %d in group %d: %v", c.UserID(), in.ID, err)
+		}
 	}
 }
 

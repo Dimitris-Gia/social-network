@@ -88,7 +88,7 @@ export default function ChatPage() {
                   <span className="chat-contact-name">{displayName(other)}</span>
                 </span>
                 <span className="chat-contact-preview">{previewText(last_message, user.id)}</span>
-                {unread_count > 0 && <span className="chat-badge">{unread_count}</span>}
+                {other.id !== selectedId && unread_count > 0 && <span className="chat-badge">{unread_count}</span>}
               </button>
             </li>
           ))}

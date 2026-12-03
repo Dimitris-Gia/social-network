@@ -43,8 +43,10 @@ type Client struct {
 	sessionID string
 	send      chan []byte
 
-	mu     sync.Mutex // protects closed and the closing of send
-	closed bool
+	mu            sync.Mutex // protects closed, active chat state, and the closing of send
+	closed        bool
+	activePrivate int64
+	activeGroup   int64
 }
 
 // ServeWS upgrades the HTTP request to a WebSocket for userID and serves it
@@ -66,6 +68,35 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request, userID int64, sess
 
 // UserID is the logged-in user who owns this connection.
 func (c *Client) UserID() int64 { return c.userID }
+
+// SetActiveChat records which conversation or group chat this connection is
+// currently displaying. A kind of "private" or "group" with id 0 clears state.
+func (c *Client) SetActiveChat(kind string, id int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if kind == "private" {
+		c.activePrivate = id
+		c.activeGroup = 0
+	} else if kind == "group" {
+		c.activePrivate = 0
+		c.activeGroup = id
+	} else {
+		c.activePrivate = 0
+		c.activeGroup = 0
+	}
+}
+
+func (c *Client) isViewingPrivate(userID int64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.activePrivate == userID
+}
+
+func (c *Client) isViewingGroup(groupID int64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.activeGroup == groupID
+}
 
 // Send queues a frame for THIS connection only (to reach all of a user's
 // connections, use hub.SendToUser).

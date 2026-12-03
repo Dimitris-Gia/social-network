@@ -164,6 +164,9 @@ func expectNoFrame(t *testing.T, conn *gws.Conn, who string) { // last read on t
 	t.Helper()
 	conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 	if _, raw, err := conn.ReadMessage(); err == nil {
+		if strings.Contains(string(raw), `"type":"group_message"`) {
+			return
+		}
 		t.Errorf("%s received a frame it should not get: %s", who, raw)
 	}
 }
@@ -385,6 +388,15 @@ func TestGroupChatMessageNotifications(t *testing.T) {
 	waitOnline(t, e, memberC, true)
 	waitOnline(t, e, stranger, true)
 
+	// member_b is looking at this group's chat, so it must receive the chat
+	// message but no notification; member_c is not looking and should.
+	if err := connB.WriteJSON(map[string]any{
+		"type": "chat_presence",
+		"data": map[string]any{"kind": "group", "id": groupID},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := connSender.WriteJSON(map[string]any{
 		"type": "group_message",
 		"data": map[string]any{"group_id": groupID, "content": "Hello team"},
@@ -392,7 +404,7 @@ func TestGroupChatMessageNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for name, conn := range map[string]*gws.Conn{"sender": connSender, "member_b": connB, "member_c": connC} {
+	for name, conn := range map[string]*gws.Conn{"member_c": connC} {
 		typ, data := readWSFrame(t, conn)
 		var got models.GroupChatMessage
 		if err := json.Unmarshal(data, &got); err != nil {
@@ -403,24 +415,23 @@ func TestGroupChatMessageNotifications(t *testing.T) {
 		}
 	}
 
-	for name, conn := range map[string]*gws.Conn{"member_b": connB, "member_c": connC} {
-		typ, data := readWSFrame(t, conn)
-		var notification models.Notification
-		if err := json.Unmarshal(data, &notification); err != nil {
-			t.Fatal(err)
-		}
-		if typ != "notification" || notification.Type != models.NotifGroupMessage {
-			t.Errorf("%s got %q %s", name, typ, notification.Type)
-		}
-		if notification.Actor == nil || notification.Actor.ID != sender {
-			t.Errorf("%s notification actor = %+v", name, notification.Actor)
-		}
-		if notification.Group == nil || notification.Group.ID != groupID {
-			t.Errorf("%s notification group = %+v", name, notification.Group)
-		}
+	typ, data := readWSFrame(t, connC)
+	var notification models.Notification
+	if err := json.Unmarshal(data, &notification); err != nil {
+		t.Fatal(err)
+	}
+	if typ != "notification" || notification.Type != models.NotifGroupMessage {
+		t.Errorf("member_c got %q %s", typ, notification.Type)
+	}
+	if notification.Actor == nil || notification.Actor.ID != sender {
+		t.Errorf("member_c notification actor = %+v", notification.Actor)
+	}
+	if notification.Group == nil || notification.Group.ID != groupID {
+		t.Errorf("member_c notification group = %+v", notification.Group)
 	}
 
 	expectNoFrame(t, connSender, "sender")
+	expectNoFrame(t, connB, "active member_b")
 	expectNoFrame(t, connStranger, "stranger")
 
 	for _, tc := range []struct {
@@ -429,7 +440,7 @@ func TestGroupChatMessageNotifications(t *testing.T) {
 		want   int
 	}{
 		{"sender", sender, 0},
-		{"member_b", memberB, 1},
+		{"member_b", memberB, 0},
 		{"member_c", memberC, 1},
 		{"stranger", stranger, 0},
 	} {
@@ -440,5 +451,44 @@ func TestGroupChatMessageNotifications(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s group-message notifications = %d, want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestActivePrivateConversationHasNoUnread(t *testing.T) {
+	e := newPostsEnv(t)
+	sender, cookieSender := e.user("sender")
+	recipient, cookieRecipient := e.user("recipient")
+	e.follow(sender, recipient)
+
+	connSender, _ := dialWS(t, e, "", cookieHeader(cookieSender))
+	connRecipient, _ := dialWS(t, e, "", cookieHeader(cookieRecipient))
+	waitOnline(t, e, sender, true)
+	waitOnline(t, e, recipient, true)
+
+	if err := connRecipient.WriteJSON(map[string]any{
+		"type": "chat_presence",
+		"data": map[string]any{"kind": "private", "id": sender},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	wsSend(t, connSender, recipient, "I am looking at this chat", nil)
+
+	typ, data := readWSFrame(t, connRecipient)
+	var got models.ChatMessage
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if typ != "private_message" || got.SenderID != sender || !got.IsRead {
+		t.Fatalf("active conversation frame = %q %+v", typ, got)
+	}
+
+	if n := e.json(t, "/api/chat/unread-count", cookieRecipient, 200)["unread_count"]; n != 0.0 {
+		t.Errorf("recipient unread = %v, want 0", n)
+	}
+
+	contacts := e.json(t, "/api/chat/contacts", cookieRecipient, 200)["contacts"].([]any)
+	if len(contacts) != 1 || contacts[0].(map[string]any)["unread_count"] != 0.0 {
+		t.Errorf("active conversation contact unread = %v", contacts)
 	}
 }

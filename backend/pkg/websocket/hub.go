@@ -125,6 +125,28 @@ func (h *Hub) IsOnline(userID int64) bool {
 	return len(h.clients[userID]) > 0
 }
 
+// IsViewingPrivate reports whether any open tab of userID is displaying the
+// conversation with otherID.
+func (h *Hub) IsViewingPrivate(userID, otherID int64) bool {
+	for _, c := range h.connsOf(userID) {
+		if c.isViewingPrivate(otherID) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsViewingGroup reports whether any open tab of userID is displaying the
+// chat tab for groupID.
+func (h *Hub) IsViewingGroup(userID, groupID int64) bool {
+	for _, c := range h.connsOf(userID) {
+		if c.isViewingGroup(groupID) {
+			return true
+		}
+	}
+	return false
+}
+
 // connsOf returns a copy of the user's connections, so callers can send
 // without holding the hub's lock (a failed send unregisters, which locks).
 func (h *Hub) connsOf(userID int64) []*Client {

@@ -494,6 +494,7 @@ One connection per logged-in user, opened once by `WebSocketProvider` after logi
 | --- | --- | --- |
 | `private_message` | `{ "to": 5, "content": "Hi 😀" }` | Saves the message and delivers it to user 5 |
 | `group_message` | `{ "group_id": 3, "content": "Hi group 😀" }` | Saves the message and delivers it to confirmed group members |
+| `chat_presence` | `{ "kind": "private", "id": 5 }` or `{ "kind": "group", "id": 3 }` | Marks this tab as viewing that chat; notifications are suppressed for it. `{ "kind": "none", "id": 0 }` clears it |
  
 `content` is 1 to 2000 characters. Emojis are plain UTF-8 text.
  

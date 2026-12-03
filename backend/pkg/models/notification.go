@@ -150,6 +150,15 @@ func MarkAllNotificationsRead(db *sql.DB, userID int64) error {
 	return err
 }
 
+// MarkGroupMessageNotificationsRead marks the already-received, non-actionable
+// group chat notifications read when the recipient opens that group's chat.
+func MarkGroupMessageNotificationsRead(db *sql.DB, userID, groupID int64) error {
+	_, err := db.Exec(`UPDATE notifications SET is_read = 1
+		WHERE user_id = ? AND group_id = ? AND type = ? AND is_read = 0`,
+		userID, groupID, NotifGroupMessage)
+	return err
+}
+
 // DeleteNotifications removes the notifications of one request once it has
 // been answered or cancelled. actorID and groupID narrow it down; 0 means
 // "any". Examples:
