@@ -75,7 +75,7 @@ docker compose down -v    # stop and delete the database and uploaded images
 
 | Container | Port | Role |
 | --- | --- | --- |
-| `frontend` | 3000 → 80 | Caddy: React build + reverse proxy to the backend |
+| `frontend` | 8000 → 80 | Caddy: React build + reverse proxy to the backend |
 | `backend` | 8080 | Go API, WebSocket hub, migrations, uploaded images |
 
 ### Without Docker (development)
