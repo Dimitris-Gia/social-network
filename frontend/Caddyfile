@@ -1,10 +1,36 @@
-# Owner: C — serve dist/, SPA fallback to index.html,
-# reverse_proxy /api/* /ws /uploads/* → backend:8080
+# Caddy runs inside the frontend container and listens on :80.
+#
+# Why `handle` blocks: Caddy sorts directives in a fixed order, and
+# try_files (a rewrite) runs BEFORE reverse_proxy. Without `handle`,
+# a request to /api/login would be rewritten to /index.html first and
+# never reach the backend. `handle` blocks are mutually exclusive and
+# checked in order, so API traffic and the React app stay apart.
 :80 {
-	@backend path /api/* /ws /uploads/*
-	reverse_proxy @backend backend:8080
+	# Security headers for every response.
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
 
-	root * /srv
-	try_files {path} /index.html
-	file_server
+	# Backend: REST API, WebSocket chat and uploaded images.
+	# "backend" is the service name in docker-compose.yml; Docker's DNS
+	# resolves it to the backend container. reverse_proxy keeps the
+	# original Host header and handles the WebSocket upgrade by itself,
+	# so the backend's same-origin WebSocket check still passes.
+	@backend path /api/* /ws /uploads/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# Everything else: the React app.
+	# try_files sends unknown paths (e.g. /profile/3) to index.html so
+	# react-router can handle them on refresh (SPA fallback).
+	handle {
+		root * /srv
+		encode gzip
+		try_files {path} /index.html
+		file_server
+	}
 }

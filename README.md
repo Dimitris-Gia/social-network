@@ -16,8 +16,20 @@ npm run dev
 ## Run with Docker
 
 ```bash
-./build.sh
+./build.sh                 # build both images, start both containers (with seed data)
+SEED_DB=false ./build.sh   # same, but start with an empty database
+./build.sh down            # stop the containers, keep the data
+./build.sh reset           # stop the containers and delete the DB + uploaded images
 ```
+
+| Container | Image | Port | What it does |
+| --- | --- | --- | --- |
+| `frontend` | `social-network-frontend` | 8000 → 80 | Caddy serves the React build and forwards `/api`, `/ws`, `/uploads` to the backend |
+| `backend` | `social-network-backend` | 8080 → 8080 | Go server, runs the migrations on start, SQLite DB in the `db-data` volume |
+
+Open http://localhost:8000. Check both containers are running and not empty with `docker ps -a -s`.
+
+In Docker the seed data is on by default (`SEED_DB=true` in `docker-compose.yml`), so the test users below exist straight away.
 
 ## Database (for auditors)
 

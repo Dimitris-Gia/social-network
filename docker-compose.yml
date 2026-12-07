@@ -1,21 +1,38 @@
-# Owner: A — both images, ports, volumes (week 3)
+# Starts the two containers the audit checks for: backend and frontend.
+# Run with ./build.sh or `docker compose up --build -d`.
+# App: http://localhost:8000
+name: social-network
+
 services:
   backend:
     build: ./backend
+    image: social-network-backend
     container_name: backend
+    restart: unless-stopped
+    environment:
+      # Bonus seed migration (000013). Set SEED_DB=false to start empty:
+      #   SEED_DB=false ./build.sh
+      SEED_DB: ${SEED_DB:-true}
     volumes:
+      # Named volumes keep the DB and images when containers are rebuilt.
       - db-data:/app/data
       - uploads:/app/uploads
-    expose:
-      - "8080"
+    ports:
+      # Published so the backend is reachable by external clients too,
+      # e.g. curl http://localhost:8080/api/health
+      - "8080:8080"
 
   frontend:
     build: ./frontend
+    image: social-network-frontend
     container_name: frontend
+    restart: unless-stopped
     ports:
       - "8000:80"
     depends_on:
-      - backend
+      # Wait until the backend's healthcheck passes (DB open, migrations done).
+      backend:
+        condition: service_healthy
 
 volumes:
   db-data:
