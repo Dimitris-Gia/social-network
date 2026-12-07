@@ -143,3 +143,15 @@ body {
 .confirm-dialog-actions button { padding: 0.45rem 1rem; border-radius: 6px; font: inherit; cursor: pointer; }
 .confirm-dialog-actions button:disabled { opacity: 0.6; cursor: default; }
 .btn-danger { background: #d93025; color: #fff; border: 1px solid #d93025; }
+/* A: shared error page (404, user not found, page crash) */
+.error-page { max-width: 480px; margin: 4rem auto; padding: 0 1rem; text-align: center; }
+.error-page-status { font-size: 4rem; font-weight: 700; color: #1a73e8; margin: 0; line-height: 1; }
+.error-page h1 { margin: 0.5rem 0; }
+.error-page-message { color: #555; margin: 0 0 1.5rem; overflow-wrap: anywhere; }
+.error-page-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.75rem; }
+.error-page-actions button,
+.error-page-home {
+  padding: 0.5rem 1rem; border-radius: 6px; font: inherit; cursor: pointer;
+  border: 1px solid #1a73e8; background: #fff; color: #1a73e8; text-decoration: none;
+}
+.error-page-home { background: #1a73e8; color: #fff; }

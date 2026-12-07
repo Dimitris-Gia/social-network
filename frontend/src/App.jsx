@@ -1,8 +1,9 @@
 // Owner: B — react-router routes, layout with Navbar
 // Route protection wired by A (week 2, Mon).
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./components/layout/Navbar.jsx";
 import ProtectedRoute from "./components/layout/ProtectedRoute.jsx";
+import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import FeedPage from "./pages/FeedPage.jsx";
@@ -14,10 +15,16 @@ import GroupPage from "./pages/GroupPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
       <Navbar />
       <main>
+        {/* If a page crashes while rendering, ErrorBoundary shows an error
+            screen here instead of a blank app. The Navbar is outside it, so
+            the bell and logout keep working. resetKey clears the error when
+            you navigate to another page. */}
+        <ErrorBoundary resetKey={pathname}>
         <Routes>
           {/* Public: LoginPage and RegisterPage redirect to "/" themselves
               if you're already logged in. */}
@@ -38,6 +45,7 @@ export default function App() {
 
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </ErrorBoundary>
       </main>
     </>
   );

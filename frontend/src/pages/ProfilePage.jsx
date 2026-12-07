@@ -14,11 +14,15 @@ import UserCard from "../components/users/UserCard.jsx";
 import PostCard from "../components/posts/PostCard.jsx";
 import FollowButton from "../components/users/FollowButton.jsx";
 import ConfirmDialog from "../components/common/ConfirmDialog.jsx";
+import ErrorPage from "../components/common/ErrorPage.jsx";
 
 export default function ProfilePage() {
   const { id } = useParams();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
+  // HTTP status of the failed load (client.js sets err.status), so a missing
+  // user (404) gets the full error page instead of one line of text.
+  const [errorStatus, setErrorStatus] = useState(null);
   const [tab, setTab] = useState("posts");
 
   // Load the profile every time the :id in the URL changes. Clicking a name
@@ -32,12 +36,17 @@ export default function ProfilePage() {
     let ignore = false;
     setProfile(null);
     setError("");
+    setErrorStatus(null);
     setTab("posts");
 
     usersApi
       .getUser(id)
       .then((u) => !ignore && setProfile(u))
-      .catch((err) => !ignore && setError(err.message));
+      .catch((err) => {
+        if (ignore) return;
+        setError(err.message);
+        setErrorStatus(err.status ?? null);
+      });
 
     return () => {
       ignore = true;
@@ -60,7 +69,14 @@ export default function ProfilePage() {
     }
   }
 
-  if (error) return <p className="page-loading">{error}</p>; // e.g. "user not found"
+  // A PRIVATE profile is not an error: the server answers 200 with
+  // can_view=false and we show the locked view below. 404 means the id
+  // doesn't exist (e.g. /users/9999 typed by hand); 400 means the id isn't
+  // even a number (/users/abc). To the user both are "no such account".
+  if (errorStatus === 404 || errorStatus === 400) {
+    return <ErrorPage status={404} title="User not found" message="This account doesn't exist." />;
+  }
+  if (error) return <p className="page-loading">{error}</p>;
   if (!profile) return <p className="page-loading">Loading…</p>;
 
   const isMe = profile.follow_status === "self";
