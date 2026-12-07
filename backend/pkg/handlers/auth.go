@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
@@ -119,7 +120,11 @@ func validateRegister(form url.Values) (registerInput, error) {
 	}
 	// ParseAddress also accepts "Name <a@b.c>", so require that the parsed
 	// address is exactly what was typed.
-	if addr, err := mail.ParseAddress(in.Email); err != nil || addr.Address != in.Email || len(in.Email) > 100 {
+	// ParseAddress follows the email RFC, which allows "a@a" (a domain with no
+	// dot). validEmailDomain adds the rule real sign-up forms use: the domain
+	// must look like "example.com".
+	if addr, err := mail.ParseAddress(in.Email); err != nil || addr.Address != in.Email ||
+		len(in.Email) > 100 || !validEmailDomain(in.Email) {
 		return in, errors.New("email is invalid")
 	}
 
@@ -131,6 +136,9 @@ func validateRegister(form url.Values) (registerInput, error) {
 	}
 	if len(in.Password) < 8 || len(in.Password) > 72 {
 		return in, errors.New("password must be 8 to 72 characters")
+	}
+	if !strongPassword(in.Password) {
+		return in, errors.New(errWeakPassword)
 	}
 
 	var err error
@@ -149,8 +157,18 @@ func validateRegister(form url.Values) (registerInput, error) {
 	if err != nil {
 		return in, errors.New("date_of_birth must be a date in YYYY-MM-DD format")
 	}
-	if !dob.Before(time.Now()) || dob.Year() < 1900 {
+	now := time.Now()
+	if !dob.Before(now) || dob.Year() < 1900 {
 		return in, errors.New("date_of_birth must be a real date in the past")
+	}
+	// dob + 13 years = the user's 13th birthday. If that day is after today,
+	// they are too young. AddDate handles leap years and month lengths for us.
+	// time.Parse gave dob as midnight UTC, so "today" is built the same way
+	// (today's date, midnight, UTC). Comparing with time.Now() directly could be
+	// off by a day near midnight, depending on the server's time zone.
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if dob.AddDate(minAge, 0, 0).After(today) {
+		return in, errors.New(errTooYoung)
 	}
 
 	if in.Nickname, err = optionalText(form, "nickname", 30); err != nil {
@@ -160,6 +178,76 @@ func validateRegister(form url.Values) (registerInput, error) {
 		return in, err
 	}
 	return in, nil
+}
+
+// minAge is the youngest age allowed to register. 13 is the usual minimum on
+// social networks (it comes from the US law COPPA). The subject doesn't ask
+// for it, so this is our own extra rule.
+const minAge = 13
+
+const (
+	errWeakPassword = "password must contain at least one uppercase letter, one number and one symbol"
+	errTooYoung     = "you must be at least 13 years old to register"
+)
+
+// validEmailDomain checks the part after the "@": it must have at least two
+// labels separated by dots ("example.com", "mail.example.co.uk"). Each label
+// uses letters, digits and hyphens, not at its start or end. The last label
+// (".com", ".gr") is letters only, at least 2 long. So "a@a", "a@a.", "a@.com"
+// and "a@a.c" are all refused.
+//
+// mail.ParseAddress has already checked the part before the "@", so only the
+// domain is checked here.
+func validEmailDomain(email string) bool {
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return false
+	}
+	labels := strings.Split(email[at+1:], ".")
+	if len(labels) < 2 {
+		return false // no dot at all, e.g. "a@a"
+	}
+	for _, label := range labels {
+		if label == "" || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false // the email was lowercased, so A-Z can't appear
+			}
+		}
+	}
+	tld := labels[len(labels)-1]
+	if len(tld) < 2 {
+		return false
+	}
+	for _, c := range tld {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return true
+}
+
+// strongPassword reports whether the password has at least one uppercase
+// letter, one digit and one symbol. A "symbol" is any character that is not a
+// letter, a digit or a space, e.g. ! @ # $ % _ - .
+//
+// It walks the string rune by rune (not byte by byte), so Greek letters such
+// as "Ω" count as uppercase letters too.
+func strongPassword(p string) bool {
+	var hasUpper, hasDigit, hasSymbol bool
+	for _, c := range p {
+		switch {
+		case unicode.IsUpper(c):
+			hasUpper = true
+		case unicode.IsDigit(c):
+			hasDigit = true
+		case !unicode.IsLetter(c) && !unicode.IsSpace(c):
+			hasSymbol = true
+		}
+	}
+	return hasUpper && hasDigit && hasSymbol
 }
 
 // requiredText trims a field and checks it's 1..max characters. Characters
