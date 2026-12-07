@@ -22,6 +22,9 @@ export default function PostComposer({ groupId = null, onCreated }) {
   const [followersError, setFollowersError] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // The image and privacy controls stay hidden until the user focuses the text field,
+  // and hide again after a successful post.
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (groupId || privacy !== "private" || followers !== null) return undefined;
@@ -55,6 +58,7 @@ export default function PostComposer({ groupId = null, onCreated }) {
       setViewers([]);
       setImage(null);
       setImageKey((k) => k + 1);
+      setExpanded(false);
       onCreated?.(post);
     } catch (err) {
       setError(err.message); // what the user typed stays
@@ -68,21 +72,26 @@ export default function PostComposer({ groupId = null, onCreated }) {
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
+        onFocus={() => setExpanded(true)}
         maxLength={MAX_POST_LENGTH}
         rows={3}
         placeholder="What's on your mind?"
         aria-label="Post"
       />
-      <ImageInput key={imageKey} label="Image (optional)" name="image" file={image} onChange={setImage} />
-      {!groupId && (
-        <PrivacySelector
-          privacy={privacy}
-          onPrivacyChange={setPrivacy}
-          viewers={viewers}
-          onViewersChange={setViewers}
-          followers={followers}
-          followersError={followersError}
-        />
+      {expanded && (
+        <>
+          <ImageInput key={imageKey} label="Image (optional)" name="image" file={image} onChange={setImage} />
+          {!groupId && (
+            <PrivacySelector
+              privacy={privacy}
+              onPrivacyChange={setPrivacy}
+              viewers={viewers}
+              onViewersChange={setViewers}
+              followers={followers}
+              followersError={followersError}
+            />
+          )}
+        </>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="submit" disabled={sending}>{sending ? "Posting…" : "Post"}</button>
