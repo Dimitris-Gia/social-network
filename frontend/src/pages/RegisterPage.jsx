@@ -7,23 +7,22 @@
 // POST /api/login with the same email + password (API.md 1.1: register does
 // not log in) -> AuthContext now has the user -> go to the feed.
 //
-// The checks here (required, lengths, date in the past) only save a round
-// trip. The backend's validateRegister() repeats every one of them, because
-// the API can be called without this page.
+// The checks here (required, lengths, email domain, password strength, age)
+// only save a round trip. The backend's validateRegister() repeats every one
+// of them, because the API can be called without this page.
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import useAuth from "../hooks/useAuth.js";
 import { register } from "../api/auth.js";
 import ImageInput from "../components/common/ImageInput.jsx";
-
-// Today as YYYY-MM-DD in the user's local time, used as the date picker's max.
-// (toISOString() would give the UTC date, which is "tomorrow" late at night.)
-function todayLocal() {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
+import {
+  MIN_AGE,
+  isValidEmail,
+  passwordProblem,
+  todayLocal,
+  latestAllowedBirthDate,
+  isOldEnough,
+} from "../utils/validation.js";
 
 const EMPTY_FORM = {
   email: "",
@@ -59,8 +58,21 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
 
+    if (!isValidEmail(form.email)) {
+      setError("Please enter a valid email, like name@example.com.");
+      return;
+    }
+    const pwProblem = passwordProblem(form.password);
+    if (pwProblem) {
+      setError(pwProblem);
+      return;
+    }
     if (form.date_of_birth && form.date_of_birth >= todayLocal()) {
       setError("Date of birth must be in the past.");
+      return;
+    }
+    if (form.date_of_birth && !isOldEnough(form.date_of_birth)) {
+      setError(`You must be at least ${MIN_AGE} years old to register.`);
       return;
     }
 
@@ -109,7 +121,7 @@ export default function RegisterPage() {
             maxLength={100} autoComplete="email" required />
         </label>
         <label>
-          Password * <small>(8–72 characters)</small>
+          Password * <small>(8–72 characters, with an uppercase letter, a number and a symbol)</small>
           <input type="password" name="password" value={form.password} onChange={handleChange}
             minLength={8} maxLength={72} autoComplete="new-password" required />
         </label>
@@ -126,7 +138,7 @@ export default function RegisterPage() {
         <label>
           Date of birth *
           <input type="date" name="date_of_birth" value={form.date_of_birth} onChange={handleChange}
-            min="1900-01-01" max={todayLocal()} required />
+            min="1900-01-01" max={latestAllowedBirthDate()} required />
         </label>
 
         <fieldset className="optional-fields">
