@@ -24,7 +24,6 @@ import ChatWindow from "../components/chat/ChatWindow.jsx";
 import { mergeMessages } from "../components/chat/chatUtils.js";
 import useWebSocket from "../hooks/useWebSocket.js";
 import useSocketEvent from "../hooks/useSocketEvent.js";
-import "../components/posts/posts.css";
 
 export default function GroupPage() {
   const { id } = useParams();

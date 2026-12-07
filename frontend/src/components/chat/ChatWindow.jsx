@@ -16,7 +16,6 @@
 import { useEffect, useRef, useState } from "react";
 import EmojiPicker from "./EmojiPicker.jsx";
 import { formatTime, insertAtCursor } from "./chatUtils.js";
-import "./chat.css";
 
 const MAX_LENGTH = 2000;
 

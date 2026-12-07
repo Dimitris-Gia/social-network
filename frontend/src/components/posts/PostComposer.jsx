@@ -10,7 +10,6 @@ import useAuth from "../../hooks/useAuth.js";
 import ImageInput from "../common/ImageInput.jsx";
 import PrivacySelector from "./PrivacySelector.jsx";
 import { MAX_POST_LENGTH, postProblem } from "./postUtils.js";
-import "./posts.css";
 
 export default function PostComposer({ groupId = null, onCreated }) {
   const { user } = useAuth();

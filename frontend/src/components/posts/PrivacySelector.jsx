@@ -3,7 +3,6 @@
 //   followers: null while loading, otherwise an array of user summaries
 import { useId } from "react";
 import Avatar, { displayName } from "../common/Avatar.jsx";
-import "./posts.css";
 
 const OPTIONS = [
   { value: "public", label: "Public", hint: "Everyone" },

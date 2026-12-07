@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import * as postsApi from "../api/posts.js";
 import PostCard from "../components/posts/PostCard.jsx";
 import PostComposer from "../components/posts/PostComposer.jsx";
-import "../components/posts/posts.css";
 
 export default function FeedPage() {
   const [posts, setPosts] = useState([]);

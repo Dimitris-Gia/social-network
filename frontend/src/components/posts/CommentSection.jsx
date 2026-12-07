@@ -6,7 +6,6 @@ import * as postsApi from "../../api/posts.js";
 import Avatar, { displayName } from "../common/Avatar.jsx";
 import ImageInput from "../common/ImageInput.jsx";
 import { MAX_COMMENT_LENGTH, formatPostTime } from "./postUtils.js";
-import "./posts.css";
 
 export default function CommentSection({ postId, onAdded }) {
   const [comments, setComments] = useState(null); // null = still loading

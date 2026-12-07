@@ -11,7 +11,6 @@ import useAuth from "../hooks/useAuth.js";
 import useChat from "../hooks/useChat.js";
 import useConversation from "../hooks/useConversation.js";
 import useSocketEvent from "../hooks/useSocketEvent.js";
-import "../components/chat/chat.css";
 
 // Split out so the conversation hook only runs while a contact is selected.
 function PrivateConversation({ contact }) {

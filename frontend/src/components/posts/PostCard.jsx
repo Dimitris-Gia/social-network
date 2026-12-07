@@ -7,7 +7,6 @@ import { Link } from "react-router-dom";
 import Avatar, { displayName } from "../common/Avatar.jsx";
 import CommentSection from "./CommentSection.jsx";
 import { formatPostTime, privacyLabel } from "./postUtils.js";
-import "./posts.css";
 
 export default function PostCard({ post }) {
   const [showComments, setShowComments] = useState(false);

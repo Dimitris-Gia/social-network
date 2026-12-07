@@ -2,7 +2,6 @@
 // Lives in the Navbar, so it is on every page. Counts private messages only.
 import { Link } from "react-router-dom";
 import useChat from "../../hooks/useChat.js";
-import "./chat.css";
 
 export default function ChatIcon() {
   const { unreadCount } = useChat();
